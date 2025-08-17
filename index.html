@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mobile Threat Scanner (Web MVP) – Single‑File HTML</title>
+  <style>
+    :root{
+      --bg:#f8fafc;--panel:#fff;--ink:#0f172a;--muted:#475569;--line:#e2e8f0;
+      --ok:#047857;--ok-bg:#d1fae5;--warn:#b91c1c;--warn-bg:#fee2e2;--info-bg:#f1f5f9;--info:#334155;
+      --accent:#059669;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:linear-gradient(#f8fafc,#ffffff);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,"Helvetica Neue",Arial}
+    header{position:sticky;top:0;backdrop-filter:saturate(1.2) blur(8px);background:rgba(255,255,255,.7);border-bottom:1px solid var(--line);z-index:10}
+    .wrap{max-width:1080px;margin:auto;padding:16px}
+    h1{font-size:20px;margin:0;display:flex;align-items:center;gap:10px}
+    .badge{font-size:12px;padding:4px 8px;border-radius:999px;display:inline-flex;align-items:center;gap:6px}
+    .ok{background:var(--ok-bg);color:var(--ok)}
+    .warn{background:var(--warn-bg);color:var(--warn)}
+    .info{background:var(--info-bg);color:var(--info)}
+    main{display:grid;grid-template-columns:1fr;gap:16px;padding:16px}
+    @media(min-width:992px){main{grid-template-columns:1fr 2fr}}
+    .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+    .card .body{padding:16px}
+    .row{display:flex;align-items:center;gap:8px}
+    .muted{color:var(--muted)}
+    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono","Courier New",monospace}
+    ul{margin:8px 0 0 18px}
+    .kvs{font-size:14px}
+    .kvs p{margin:.25rem 0}
+    .pill{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:999px;font-size:12px}
+    .btn{appearance:none;border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px 14px;font-weight:600;cursor:pointer}
+    .btn:disabled{opacity:.5;cursor:not-allowed}
+    .btn.primary{border-color:transparent;background:var(--accent);color:#fff}
+    .grid{display:grid;gap:8px}
+    .drop{border:2px dashed var(--line);border-radius:16px;padding:20px;text-align:center;cursor:pointer;transition:.15s background}
+    .drop.over{background:#f8fafc}
+    input[type="file"]{display:none}
+    .find{border:1px solid var(--line);border-radius:12px;padding:10px}
+    .flex{display:flex;gap:8px}
+    .find input{flex:1;border:none;outline:none;font-size:16px}
+    .item{border:1px solid var(--line);border-radius:12px;padding:10px}
+    .small{font-size:12px;color:var(--muted)}
+    footer{padding:24px}
+    .table{width:100%;border-collapse:collapse}
+    .table th,.table td{border-top:1px solid var(--line);padding:8px;vertical-align:top;text-align:left;font-size:14px}
+    .table th{color:var(--muted);font-weight:600}
+    .wrap-footer{max-width:1080px;margin:auto;color:#64748b;font-size:12px}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap" style="display:flex;align-items:center;gap:10px">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 3l6 3v5c0 5-3.6 9.4-6 10-2.4-.6-6-5-6-10V6l6-3z" stroke="#059669" stroke-width="1.5" fill="none"/></svg>
+      <h1>Mobile Threat Scanner (Web MVP)</h1>
+      <span id="scoreBadge" class="badge ok" style="margin-left:auto">Excellent • 100</span>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- Left: Environment snapshot -->
+    <section class="card">
+      <div class="body">
+        <div class="row"><strong>Device Snapshot</strong></div>
+        <div id="env" class="kvs">
+          <p><span class="mono">Protocol:</span> <span id="proto">—</span> <span id="httpsBadge" class="pill ok">HTTPS</span></p>
+          <p><span class="mono">Secure Context:</span> <span id="secure">—</span></p>
+          <p><span class="mono">Platform:</span> <span id="platform">—</span></p>
+          <p class="mono" style="overflow-wrap:anywhere"><span>UA:</span> <span id="ua">—</span></p>
+          <p><span class="mono">Service Worker:</span> <span id="sw">—</span></p>
+          <div>
+            <div class="small" style="margin-top:8px"><strong>Browser Permissions</strong></div>
+            <ul id="perms" class="small"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right: Scanners -->
+    <section class="card" style="grid-column:1 / -1">
+      <div class="body grid">
+        <div class="row"><strong>App / File Scan (client‑side)</strong></div>
+        <div class="small">Drop APK/IPA/EXE/ZIP/PDF files here. We compute SHA‑256 and run quick heuristics. Nothing is uploaded.</div>
+        <label id="drop" class="drop" for="fileInput">
+          <input id="fileInput" type="file" multiple />
+          <div><strong>Drag & drop files here</strong></div>
+          <div class="small">or tap to choose</div>
+        </label>
+        <div id="fileResults" class="grid"></div>
+      </div>
+    </section>
+
+    <section class="card" style="grid-column:1 / -1">
+      <div class="body grid">
+        <div class="row"><strong>URL Threat Check (heuristic)</strong></div>
+        <div class="find flex">
+          <input id="urlInput" placeholder="https://example.com" spellcheck="false" />
+          <button class="btn" id="scanUrlBtn">Scan</button>
+        </div>
+        <div id="urlResults" class="grid"></div>
+      </div>
+    </section>
+
+    <div class="row" style="gap:12px">
+      <button id="downloadBtn" class="btn primary" disabled>Download JSON Report</button>
+      <span class="small">Run any scan to enable report download</span>
+    </div>
+
+    <section class="card" style="grid-column:1 / -1">
+      <div class="body">
+        <div class="row" style="gap:8px"><strong>Important limitations</strong></div>
+        <ul class="small">
+          <li>Runs in your browser — cannot access OS files, installed apps, or root/jailbreak status.</li>
+          <li>File and URL checks are heuristic only. For deep scans, use a vetted native security app.</li>
+          <li>No data leaves your device in this MVP; all scans are local.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap-footer">© <span id="yr"></span> Mobile Threat Scanner (Web MVP). Demonstration only — not a replacement for antivirus or MDM.</div>
+  </footer>
+
+  <script>
+    // ======== Utilities ========
+    const MOCK_KNOWN_BAD = new Set([
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    ]);
+
+    const fmtBytes = (n)=>{
+      if(!Number.isFinite(n)) return "—"; const u=['B','KB','MB','GB','TB'];
+      if(n===0) return '0 B'; const i=Math.floor(Math.log(n)/Math.log(1024));
+      return (n/Math.pow(1024,i)).toFixed(2)+" "+u[i];
+    };
+
+    async function sha256File(file){
+      const buf = await file.arrayBuffer();
+      const dig = await crypto.subtle.digest('SHA-256', buf);
+      return [...new Uint8Array(dig)].map(b=>b.toString(16).padStart(2,'0')).join('');
+    }
+
+    function scoreToBadge(score){
+      if(score>=85) return {text:`Excellent • ${score}`, cls:'ok'};
+      if(score>=65) return {text:`Good • ${score}`, cls:'ok'};
+      if(score>=45) return {text:`Fair • ${score}`, cls:'info'};
+      return {text:`At Risk • ${score}`, cls:'warn'};
+    }
+
+    function setBadge(el, kind, text){
+      el.className = 'badge ' + kind; el.textContent = text;
+    }
+
+    function pill(kind, text){
+      const s = document.createElement('span'); s.className = `pill ${kind}`; s.textContent = text; return s;
+    }
+
+    // ======== Environment snapshot ========
+    const env = {
+      secureContext: window.isSecureContext,
+      protocol: location.protocol,
+      https: location.protocol === 'https:',
+      userAgent: navigator.userAgent,
+      platform: (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || 'unknown',
+      language: navigator.language || '',
+      serviceWorkerRegistered: null,
+      permissions: [],
+    };
+
+    (async function initEnv(){
+      // Fill basics
+      document.getElementById('proto').textContent = env.protocol;
+      document.getElementById('secure').textContent = env.secureContext ? 'Yes' : 'No';
+      document.getElementById('platform').textContent = env.platform;
+      document.getElementById('ua').textContent = env.userAgent;
+      const httpsBadge = document.getElementById('httpsBadge');
+      if(env.https){ httpsBadge.className = 'pill ok'; httpsBadge.textContent='HTTPS'; }
+      else { httpsBadge.className = 'pill warn'; httpsBadge.textContent='Not secure'; }
+
+      // Service worker check
+      if('serviceWorker' in navigator){
+        const regs = await navigator.serviceWorker.getRegistrations();
+        env.serviceWorkerRegistered = regs.length > 0;
+      } else env.serviceWorkerRegistered = false;
+      document.getElementById('sw').textContent = env.serviceWorkerRegistered ? 'Registered' : 'None';
+
+      // Permissions snapshot
+      const interesting = ['camera','microphone','geolocation','notifications'];
+      const list = document.getElementById('perms');
+      for(const name of interesting){
+        try{
+          const res = await navigator.permissions.query({name});
+          env.permissions.push({name, state: res.state});
+          const li = document.createElement('li');
+          li.textContent = name + ': ';
+          if(res.state==='granted') li.appendChild(pill('info','granted'));
+          else if(res.state==='denied') li.appendChild(pill('warn','denied'));
+          else if(res.state==='prompt') li.appendChild(pill('info','prompt'));
+          else li.append('unknown');
+          list.appendChild(li);
+        }catch(e){
+          env.permissions.push({name, state:'unknown'});
+          const li = document.createElement('li'); li.textContent = name + ': unknown'; list.appendChild(li);
+        }
+      }
+
+      updateScore();
+    })();
+
+    // ======== Scoring (very rough heuristic) ========
+    let overallScore = 100;
+    function updateScore(){
+      let s = 100;
+      if(!env.https) s -= 25;
+      const granted = env.permissions.filter(p=>p.state==='granted').length;
+      if(granted>=3) s -= 5; // not bad per se; conservative heuristic
+      if(env.serviceWorkerRegistered) s -= 3;
+      overallScore = Math.max(0, Math.min(100, s));
+      const b = scoreToBadge(overallScore);
+      const el = document.getElementById('scoreBadge');
+      el.className = 'badge ' + (b.cls || (overallScore<45?'warn':'ok'));
+      el.textContent = b.text;
+    }
+
+    // ======== File scanning ========
+    const drop = document.getElementById('drop');
+    const fileInput = document.getElementById('fileInput');
+    const fileResults = document.getElementById('fileResults');
+
+    let fileFindings = [];
+    let urlFindings = [];
+
+    function enableReport(){ document.getElementById('downloadBtn').disabled = false; }
+
+    function onFiles(files){
+      (async()=>{
+        fileFindings = [];
+        fileResults.innerHTML = '';
+        for(const file of files){
+          const hash = await sha256File(file);
+          const slice = await file.slice(0,4).arrayBuffer();
+          const magic = [...new Uint8Array(slice)].map(b=>b.toString(16).padStart(2,'0')).join(' ');
+          const ext = (file.name.split('.').pop()||'').toLowerCase();
+          const reasons = [];
+          if(MOCK_KNOWN_BAD.has(hash)) reasons.push('Hash matches mock known malware');
+          if(ext==='apk' && !magic.startsWith('50 4b')) reasons.push('APK does not appear to be a ZIP (invalid header)');
+          if(['apk','ipa','exe','msi'].includes(ext) && file.size>0 && file.size<10*1024) reasons.push('Executable/archive unusually small');
+          if(['apk','ipa','exe','msi'].includes(ext) && !env.secureContext) reasons.push('Scanning over insecure context');
+          const verdict = reasons.length? 'Suspicious':'No obvious issues';
+          const item = {name:file.name,size:file.size,type:file.type||'(unknown)',hash,magic,ext,verdict,reasons};
+          fileFindings.push(item);
+
+          // Render
+          const div = document.createElement('div');
+          div.className = 'item';
+          div.innerHTML = `
+            <div class="row" style="flex-wrap:wrap">
+              <strong>${escapeHtml(item.name)}</strong>
+              <span class="small">${fmtBytes(item.size)}</span>
+              <span class="small">${escapeHtml(item.type)}</span>
+              <span class="pill ${verdict==='Suspicious'?'warn':'ok'}">${verdict}</span>
+            </div>
+            <div class="small mono" style="margin-top:6px">
+              <div><strong>SHA‑256:</strong> <span style="word-break:break-all">${item.hash}</span></div>
+              <div><strong>Header:</strong> ${item.magic}</div>
+            </div>
+          `;
+          if(reasons.length){
+            const ul = document.createElement('ul'); ul.className='small';
+            reasons.forEach(r=>{const li=document.createElement('li'); li.textContent=r; ul.appendChild(li)});
+            div.appendChild(ul);
+          }
+          fileResults.appendChild(div);
+        }
+        enableReport();
+      })();
+    }
+
+    function escapeHtml(s){return s.replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]))}
+
+    drop.addEventListener('dragover', e=>{e.preventDefault(); drop.classList.add('over')});
+    drop.addEventListener('dragleave', ()=>drop.classList.remove('over'));
+    drop.addEventListener('drop', e=>{e.preventDefault(); drop.classList.remove('over'); onFiles(e.dataTransfer.files)});
+    drop.addEventListener('click', ()=>fileInput.click());
+    fileInput.addEventListener('change', e=> onFiles(e.target.files));
+
+    // ======== URL scanning ========
+    document.getElementById('scanUrlBtn').addEventListener('click', ()=>{
+      const ipt = document.getElementById('urlInput');
+      const val = ipt.value.trim();
+      const out = document.getElementById('urlResults');
+      if(!val) return;
+      out.innerHTML=''; urlFindings = [];
+      try{
+        const u = new URL(val);
+        const warnings = [];
+        if(u.protocol !== 'https:') warnings.push('Not HTTPS');
+        if((u.hostname.match(/\./g)||[]).length >= 4) warnings.push('Excessive subdomains');
+        if(/^(\d{1,3}\.){3}\d{1,3}$/.test(u.hostname)) warnings.push('Direct IP used');
+        if(/xn--/.test(u.hostname)) warnings.push('Possible IDN homograph (punycode)');
+        if(u.searchParams.toString().length > 200) warnings.push('Very long query string');
+        const verdict = warnings.length ? 'Suspicious' : 'Looks OK (no guarantees)';
+        const item = {url: u.toString(), verdict, warnings};
+        urlFindings.push(item);
+        const div = document.createElement('div'); div.className='item';
+        const warnList = warnings.map(w=>`<li>${w}</li>`).join('');
+        div.innerHTML = `
+          <div class="row" style="flex-wrap:wrap">
+            <strong style="word-break:break-all">${escapeHtml(item.url)}</strong>
+            <span class="pill ${verdict==='Suspicious'?'warn':'ok'}">${verdict==='Looks OK (no guarantees)'?'Looks OK':verdict}</span>
+          </div>
+          ${warnings.length?`<ul class='small'>${warnList}</ul>`:''}
+        `;
+        out.appendChild(div);
+      }catch(e){
+        const item = {url: val, verdict:'Invalid URL', warnings:['Could not parse URL']};
+        urlFindings.push(item);
+        const div = document.createElement('div'); div.className='item';
+        div.innerHTML = `
+          <div class="row" style="flex-wrap:wrap">
+            <strong style="word-break:break-all">${escapeHtml(val)}</strong>
+            <span class="pill warn">Invalid</span>
+          </div>
+          <ul class='small'><li>Could not parse URL</li></ul>`;
+        out.appendChild(div);
+      }
+      enableReport();
+    });
+
+    // ======== Report download ========
+    document.getElementById('downloadBtn').addEventListener('click', ()=>{
+      const report = {
+        generatedAt: new Date().toISOString(),
+        environment: env,
+        scores: { overall: overallScore },
+        fileFindings,
+        urlFindings,
+        disclaimers:[
+          'This web-based scanner is limited by browser sandboxes.',
+          'It cannot perform system-wide malware scans or detect jailbreak/root.',
+          'Use a vetted native security app for deep device analysis.'
+        ]
+      };
+      const blob = new Blob([JSON.stringify(report,null,2)], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `mobile-threat-scan-${Date.now()}.json`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    });
+
+    // Footer year
+    document.getElementById('yr').textContent = new Date().getFullYear();
+  </script>
+</body>
+</html>
